@@ -1,0 +1,89 @@
+import gsap from "gsap";
+import { Garden } from "./garden";
+
+/** When each scene begins, in seconds. The scenes overlap, so it plays as one movement. */
+export const SCENES = {
+  appear: 0,
+  heart: 3.6,
+  dissolve: 10,
+  garden: 12.4,
+  butterflies: 16.2,
+  gather: 23.6,
+  portrait: 27.4,
+  calm: 32.5,
+} as const;
+
+/** One timeline drives every scene; each scene is its own labelled block. */
+export function createTimeline(garden: Garden, photo: HTMLElement, onCalm: () => void) {
+  const u = garden.uniforms;
+  const v = garden.view;
+  const tl = gsap.timeline({ paused: true });
+  for (const [name, at] of Object.entries(SCENES)) tl.addLabel(name, at);
+
+  // 1. Flowers appear in the dark
+  tl.to(u.uStars, { value: 1, duration: 3, ease: "sine.inOut" }, SCENES.appear);
+  tl.to(u.uAppear, { value: 1, duration: 5, ease: "power1.in" }, SCENES.appear);
+  tl.to(v, { z: 10, duration: 7.5, ease: "sine.inOut" }, SCENES.appear);
+  tl.fromTo(v, { roll: 0.09 }, { roll: 0, duration: 7.5, ease: "sine.inOut" }, SCENES.appear);
+
+  // 2. They find each other and become a heart
+  tl.to(u.uToHeart, { value: 1, duration: 4.4, ease: "sine.inOut" }, SCENES.heart);
+  tl.to(u.uTrail, { value: 1, duration: 0.8 }, SCENES.heart + 0.4);
+  tl.to(u.uTrace, { value: 1, duration: 4.6, ease: "power1.inOut" }, SCENES.heart + 0.4);
+  tl.to(u.uTrail, { value: 0, duration: 0.9 }, SCENES.heart + 4.2);
+  for (const beat of [8.3, 9.2]) {
+    tl.to(u.uPulse, { value: 0.055, duration: 0.16, ease: "power2.out" }, beat);
+    tl.to(u.uPulse, { value: 0, duration: 0.6, ease: "power2.inOut" }, beat + 0.16);
+  }
+
+  // 3. The heart lets go, and we fall through it into the garden
+  tl.to(u.uToField, { value: 1, duration: 4.6, ease: "sine.inOut" }, SCENES.dissolve);
+  tl.to(v, { z: -5, duration: 4.4, ease: "power1.in" }, SCENES.dissolve);
+  tl.to(v, { y: -1.45, duration: 4.4, ease: "sine.inOut" }, SCENES.dissolve);
+  tl.to(v, { pitch: -0.2, duration: 4, ease: "sine.inOut" }, SCENES.dissolve);
+  tl.to(u.uMoon, { value: 1, duration: 4 }, SCENES.garden);
+  tl.to(v, { z: -36, duration: 9.6, ease: "sine.out" }, SCENES.dissolve + 4.4);
+  tl.to(v, { x: 0.55, duration: 3.2, ease: "sine.inOut" }, SCENES.garden);
+  tl.to(v, { x: -0.5, duration: 4, ease: "sine.inOut" }, SCENES.garden + 3.2);
+  tl.to(v, { x: 0, duration: 4, ease: "sine.inOut" }, SCENES.garden + 7.2);
+  tl.to(v, { yaw: -0.09, roll: -0.05, duration: 3.2, ease: "sine.inOut" }, SCENES.garden);
+  tl.to(v, { yaw: 0.09, roll: 0.05, duration: 4, ease: "sine.inOut" }, SCENES.garden + 3.2);
+  tl.to(v, { yaw: 0, roll: 0, duration: 4, ease: "sine.inOut" }, SCENES.garden + 7.2);
+
+  // 4. Butterflies lift off the flowers, and we look up with them
+  tl.to(u.uFlight, { value: 1, duration: 5, ease: "sine.inOut" }, SCENES.butterflies);
+  tl.to(v, { pitch: 0.02, duration: 5, ease: "sine.inOut" }, SCENES.butterflies + 1.4);
+
+  // 5. Everything rises, whirls and gathers
+  const end = Garden.portraitView;
+  tl.to(u.uToSwirl, { value: 1, duration: 4, ease: "sine.inOut" }, SCENES.gather);
+  tl.to(
+    v,
+    { x: end.x, y: end.y, z: end.z, duration: 4.4, ease: "sine.inOut" },
+    SCENES.gather + 0.3,
+  );
+  tl.to(v, { pitch: 0.24, duration: 2, ease: "sine.inOut" }, SCENES.gather);
+  tl.to(v, { pitch: 0, duration: 2.6, ease: "sine.inOut" }, SCENES.gather + 2);
+  tl.to(u.uMoon, { value: 0, duration: 2.6 }, SCENES.gather + 1.4);
+  tl.set(u.uWhirl, { value: 1 }, SCENES.gather);
+  tl.to(u.uTrail, { value: 0.8, duration: 1.6 }, SCENES.gather + 1.8);
+  tl.to(u.uSwirlR, { value: 0.42, duration: 4, ease: "power1.inOut" }, SCENES.gather + 2.6);
+  tl.to(u.uTrail, { value: 0, duration: 1.8 }, SCENES.portrait + 1.6);
+
+  // The petals open around her eyes
+  tl.to(u.uToFrame, { value: 1, duration: 5.2, ease: "sine.inOut" }, SCENES.portrait);
+  tl.fromTo(
+    photo,
+    { opacity: 0 },
+    { opacity: 1, duration: 3.4, ease: "sine.inOut" },
+    SCENES.portrait + 1.8,
+  );
+  tl.to(u.uPhotoMask, { value: 1, duration: 3, ease: "sine.in" }, SCENES.portrait + 2);
+
+  // 6. Peace
+  tl.to(v, { tempo: 0.5, duration: 4, ease: "sine.inOut" }, SCENES.portrait + 2);
+  tl.to(u.uBloom, { value: 0.62, duration: 3.5, ease: "sine.inOut" }, SCENES.portrait + 2);
+  tl.to(u.uHem, { value: 1, duration: 2, ease: "sine.inOut" }, SCENES.calm - 1.6);
+  tl.call(onCalm, [], SCENES.calm);
+  return tl;
+}

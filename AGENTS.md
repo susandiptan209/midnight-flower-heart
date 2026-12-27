@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- The flower scene (`src/garden/`) is raw three.js driven by one GSAP timeline, not React Three Fiber. Before any change to it, its rendering or its performance, read the `3d-game` skill when it is in your skill list. Why: flicker, freezes and lag in a three.js scene have causes the obvious fix misses.
+- All flower, dust and butterfly motion is computed in vertex shaders from per-instance attributes plus scene uniforms; the timeline only tweens those uniforms. Why: thousands of instances stay on the GPU, and each scene (appear, heart, garden, butterflies, gather, frame) stays separately controllable.
+- The photo is a DOM `<img>` under a transparent canvas, never a WebGL texture. Why: the browser shows the original pixels untouched.
+- Time and counting rules live in plain TypeScript (`src/lib/newyear.ts`, `src/garden/shapes.ts`) with tests in `src/test/`. Why: they are checked without a browser or GPU.
+- Visits are counted only through the `register_visit` database function called from a server function with the admin client; the tables have no public access. Why: one atomic increment per browser, never from the client.

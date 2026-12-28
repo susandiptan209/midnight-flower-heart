@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildFlowers, buildHeroes } from "@/garden/layout";
-import { distanceFromPhoto, insideHeart, veilEdge, PHOTO_HALF_H } from "@/garden/shapes";
+import { growHeart, heartDistance } from "@/garden/heart";
+import { createRng, distanceFromPhoto, veilEdge, PHOTO_HALF_H } from "@/garden/shapes";
 
 describe("flower formations", () => {
   it("leaves the photograph clear: no flower reaches more than a sliver over its edge", () => {
@@ -17,11 +18,17 @@ describe("flower formations", () => {
     expect(total).toBe(3600);
   });
 
-  it("forms a heart with a notch on top and a point below", () => {
-    expect(insideHeart({ x: 0, y: 0 })).toBe(true);
-    expect(insideHeart({ x: 0, y: 0.7 })).toBe(false);
-    expect(insideHeart({ x: 0.45, y: 0.7 })).toBe(true);
-    expect(insideHeart({ x: 0.5, y: -0.7 })).toBe(false);
+  it("grows over the surface of a human heart, its apex low on the viewer's right", () => {
+    const { spots } = growHeart(1500, createRng(1));
+    expect(spots).toHaveLength(1500);
+    for (const { position } of spots) {
+      expect(Math.abs(heartDistance(...position))).toBeLessThan(0.03);
+    }
+    const lowest = spots.reduce((a, b) => (b.position[1] < a.position[1] ? b : a));
+    expect(lowest.position[0]).toBeGreaterThan(0.2);
+    for (const part of ["muscle", "atrium", "aorta", "pulmonary", "cava", "coronary"]) {
+      expect(spots.some((s) => s.part === part)).toBe(true);
+    }
   });
 
   it("continues the veil's golden edge from where the photograph ends", () => {

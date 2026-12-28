@@ -46,12 +46,12 @@ export type Quality = {
 };
 
 const QUALITY: Record<"light" | "phone" | "desktop", Quality> = {
-  light: { flowers: 2400, heroes: 56, dust: 420, butterflies: 90, grass: 900, maxPixelRatio: 1.25 },
+  light: { flowers: 2400, heroes: 56, dust: 420, butterflies: 64, grass: 900, maxPixelRatio: 1.25 },
   phone: {
     flowers: 3600,
     heroes: 84,
     dust: 800,
-    butterflies: 150,
+    butterflies: 96,
     grass: 1800,
     maxPixelRatio: 1.75,
   },
@@ -59,7 +59,7 @@ const QUALITY: Record<"light" | "phone" | "desktop", Quality> = {
     flowers: 7600,
     heroes: 140,
     dust: 1900,
-    butterflies: 340,
+    butterflies: 220,
     grass: 4600,
     maxPixelRatio: 2,
   },
@@ -89,6 +89,7 @@ export class Garden {
     uToField: num(0),
     uToSwirl: num(0),
     uToFrame: num(0),
+    uTurn: num(0),
     uPulse: num(0),
     uSwirlR: num(1.15),
     uHeart: num(1.9),
@@ -242,6 +243,8 @@ export class Garden {
     g.setAttribute("aField", new InstancedBufferAttribute(set.field, 4));
     g.setAttribute("aFrame", new InstancedBufferAttribute(set.frame, 4));
     g.setAttribute("aSeed", new InstancedBufferAttribute(set.seed, 4));
+    g.setAttribute("aHeartNormal", new InstancedBufferAttribute(set.heartNormal, 3));
+    g.setAttribute("aHeartColor", new InstancedBufferAttribute(set.heartColor, 3));
     g.setAttribute("aGardenColor", new InstancedBufferAttribute(set.gardenColor, 3));
     g.setAttribute("aFrameColor", new InstancedBufferAttribute(set.frameColor, 3));
     g.instanceCount = set.count;
@@ -268,6 +271,7 @@ export class Garden {
     g.setAttribute("aField", new BufferAttribute(set.field, 4));
     g.setAttribute("aFrame", new BufferAttribute(set.frame, 4));
     g.setAttribute("aSeed", new BufferAttribute(set.seed, 4));
+    g.setAttribute("aHeartNormal", new BufferAttribute(set.heartNormal, 3));
     g.setAttribute("aGardenColor", new BufferAttribute(set.gardenColor, 3));
     const m = this.luminous(glsl.dustVertex, glsl.dustFragment, { uHero: num(0) });
     this.place(new Points(g, m), 5);
@@ -380,7 +384,7 @@ export class Garden {
     const tx = ty * this.camera.aspect;
     u.uTan.value.set(tx, ty);
     u.uPx.value = ph / ty;
-    u.uHeart.value = Math.min(tx * VIEW * 0.92, ty * VIEW * 0.86);
+    u.uHeart.value = Math.min(tx * VIEW * 1.18, ty * VIEW * 0.7);
     u.uFieldW.value = 3.4 + Math.min(tx, 1) * 9.5;
 
     const cx = photo.left - box.left + photo.width / 2;

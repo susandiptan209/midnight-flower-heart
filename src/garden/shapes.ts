@@ -14,29 +14,6 @@ export function createRng(seed: number): Rng {
   };
 }
 
-/** Heart outline, roughly within [-1, 1]; t runs 0..1 from the top notch. */
-export function heartOutline(t: number): Point {
-  const a = t * Math.PI * 2;
-  return {
-    x: (16 * Math.sin(a) ** 3) / 17,
-    y: (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a) + 2.5) / 17,
-  };
-}
-
-const HEART = Array.from({ length: 120 }, (_, i) => heartOutline(i / 120));
-
-export function insideHeart({ x, y }: Point): boolean {
-  let inside = false;
-  let prev = HEART[HEART.length - 1];
-  for (const p of HEART) {
-    if (prev && p.y > y !== prev.y > y) {
-      if (x < ((prev.x - p.x) * (y - p.y)) / (prev.y - p.y) + p.x) inside = !inside;
-    }
-    prev = p;
-  }
-  return inside;
-}
-
 export type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
 
 /** Evenly covers a region with exactly `count` jittered points. */

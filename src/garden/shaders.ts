@@ -3,7 +3,7 @@
 const COMMON = /* glsl */ `
 #define PI 3.14159265
 uniform float uTime, uMotion, uAppear, uToHeart, uToField, uToSwirl, uToFrame;
-uniform float uPulse, uSwirlR, uHeart, uFieldW, uFrameW;
+uniform float uTurn, uPulse, uSwirlR, uHeart, uFieldW, uFrameW;
 uniform vec2 uTan, uFrameC, uFrameS, uFrameShift;
 uniform vec3 uStage;
 const float GROUND = -3.0;
@@ -17,6 +17,10 @@ float stagger(float p, float d, float s) {
 float hill(vec2 q) {
   return 0.34 * sin(q.x * 0.55 + q.y * 0.31) + 0.22 * sin(q.y * 0.73 - q.x * 0.42);
 }
+vec3 turned(vec3 q) {
+  float c = cos(uTurn), s = sin(uTurn);
+  return vec3(q.x * c + q.z * s, q.y, q.z * c - q.x * s);
+}
 vec3 frameToWorld(vec3 f) {
   vec2 a = abs(f.xy);
   vec2 lim = vec2(0.5, HALF_H);
@@ -27,7 +31,7 @@ vec3 frameToWorld(vec3 f) {
 
 const FORMATION = /* glsl */ `
 attribute vec4 aScatter, aHeart, aField, aFrame, aSeed;
-attribute vec3 aGardenColor, aFrameColor;
+attribute vec3 aHeartNormal, aHeartColor, aGardenColor, aFrameColor;
 uniform float uHero;
 
 struct Formation { vec3 pos; float size; float heart; float field; float swirl; float frame; float travel; };
@@ -48,9 +52,11 @@ Formation formation() {
   pos += vec3(sin(t * 0.35 + aSeed.x * 40.0), cos(t * 0.28 + aSeed.y * 40.0), sin(t * 0.22 + aSeed.z * 40.0)) * 0.35 * uMotion;
   float size = aScatter.w;
 
-  // 2. The heart
-  vec3 h = aHeart.xyz * uHeart * (1.0 + uPulse * (0.6 + 0.4 * aSeed.x));
-  h.xy += vec2(sin(t * 0.9 + aSeed.y * 30.0), cos(t * 0.8 + aSeed.z * 30.0)) * 0.012 * uHeart * uMotion;
+  // 2. The heart: chambers squeeze on each beat while the great vessels swell
+  float chamber = smoothstep(0.5, 0.05, aHeart.y);
+  vec3 h = aHeart.xyz + aHeartNormal * uPulse * mix(0.03, -0.055, chamber);
+  h.y += uPulse * chamber * 0.035 * (0.3 - aHeart.y);
+  h = turned(h) * uHeart;
   pos = mix(pos, h, f.heart);
   pos += vec3(sin(aSeed.w * 25.0 + t), cos(aSeed.y * 25.0 + t), sin(aSeed.z * 25.0)) * m1 * 0.75;
   size = mix(size, aHeart.w * uHeart, f.heart);
@@ -77,7 +83,7 @@ Formation formation() {
   s.z += (aSeed.w - 0.5) * 8.0 * uSwirlR;
   pos = mix(pos, s, f.swirl);
   pos.y += m3 * 1.6 * (1.0 - f.frame);
-  size = mix(size, 0.085 + 0.1 * aSeed.x * aSeed.x + uHero * 0.08, f.swirl);
+  size = mix(size, 0.11 + 0.13 * aSeed.x * aSeed.x + uHero * 0.07, f.swirl);
 
   // 5. Her frame of flowers
   vec3 fr = frameToWorld(aFrame.xyz);
@@ -149,6 +155,9 @@ void main() {
   loose = mix(loose, 0.42, f.frame) + f.travel * 0.9;
   vec2 tilt = vec2(sin(aSeed.x * 50.0 + uTime * 0.5 * (0.3 + f.travel)), cos(aSeed.y * 50.0 + uTime * 0.42 * (0.3 + f.travel)));
   vec3 n = normalize(vec3(tilt * loose, 1.0));
+  float inHeart = f.heart * (1.0 - f.field);
+  vec3 skin = normalize(turned(aHeartNormal) + vec3(tilt * 0.22, 0.12));
+  n = normalize(mix(n, skin, inHeart));
   vec3 rooted = normalize(vec3(tilt.x * 0.45, 0.62 + 0.2 * tilt.y, 0.72));
   n = normalize(mix(n, rooted, inField));
   vec3 X = normalize(cross(vec3(0.0, 1.0, 0.02), n));
@@ -163,9 +172,10 @@ void main() {
 
   vNormalV = mat3(viewMatrix) * wn;
   vPetal = aPetal;
-  vTint = mix(aGardenColor, aFrameColor, smoothstep(0.1, 0.9, max(f.swirl * 0.85, f.frame)));
+  vTint = mix(aGardenColor, aHeartColor, smoothstep(0.15, 0.95, inHeart));
+  vTint = mix(vTint, aFrameColor, smoothstep(0.1, 0.9, max(f.swirl * 0.85, f.frame)));
   float flicker = sin(uTime * (1.2 + aSeed.y * 2.2) + aSeed.x * 60.0);
-  vGlow = 0.86 + 0.2 * flicker * mix(1.0, 0.45, f.frame) + 0.12 * aSeed.z;
+  vGlow = 0.86 + 0.2 * flicker * mix(1.0, 0.45, f.frame) + 0.12 * aSeed.z + 0.22 * uPulse * inHeart + 0.16 * f.frame;
   float fogEnd = mix(30.0, 34.0, inField);
   vFog = smoothstep(9.0, fogEnd, dist) * 0.96;
 }
@@ -271,7 +281,7 @@ void main() {
   float a = aBlade.w * 6.2832;
   float v = position.y;
   float bend = (sin(uTime * 1.2 + g.z * 0.7 + g.x) * 0.12 * uMotion + (aBlade.w - 0.5) * 0.7) * v * v;
-  vec3 p = g + vec3(cos(a) * position.x * 0.035 + bend * aBlade.y, v * aBlade.y * grow, sin(a) * position.x * 0.035);
+  vec3 p = g + vec3(cos(a) * position.x * 0.035 + bend * aBlade.y, v * aBlade.y * grow * smoothstep(1.2, 4.0, distance(g.xz, cameraPosition.xz)), sin(a) * position.x * 0.035);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   vV = v;
@@ -344,7 +354,7 @@ void main() {
   float inFrame = smoothstep(0.3, 1.0, uToFrame);
   float keep = mix(1.0, step(aSeed.x, uFew), inFrame);
   float show = stagger(uFlight, aSeed.z, 1.4);
-  float size = mix(0.17 + 0.17 * aSeed.w * aSeed.w, 0.05 * uFrameW * (0.8 + 0.5 * aSeed.y), inFrame);
+  float size = mix(mix(0.13 + 0.17 * aSeed.w * aSeed.w, 0.13, smoothstep(0.2, 1.0, uToSwirl)), 0.05 * uFrameW * (0.8 + 0.5 * aSeed.y), inFrame);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   float dist = -mv.z;
   mv = nudge(mv);
@@ -365,9 +375,9 @@ varying float vA;
 void main() {
   vec4 w = texture2D(uWing, vUv);
   // r: rim and veins, g: membrane, b: pale spots
-  vec3 pale = mix(vTint, vec3(1.0, 0.97, 0.9), 0.55);
-  vec3 col = vTint * w.g * 0.72 + pale * w.r * 1.25 + vec3(1.0, 0.95, 0.85) * w.b * 0.9;
-  float a = clamp(w.g * 0.62 + w.r * 0.6, 0.0, 0.92);
+  vec3 pale = mix(vTint, vec3(1.0, 0.97, 0.9), 0.3);
+  vec3 col = vTint * vTint * w.g * 0.62 + pale * w.r * 0.78 + vec3(1.0, 0.95, 0.85) * w.b * 0.6;
+  float a = clamp(w.g * 0.8 + w.r * 0.6, 0.0, 0.94);
   gl_FragColor = vec4(col, a) * vA;
 }
 `;
@@ -378,15 +388,12 @@ attribute vec4 aSeed;
 uniform float uTrail, uTrace, uWhirl;
 varying float vU, vA;
 varying float vS;
-vec3 heartAt(float t) {
-  float a = t * 6.2832;
-  float s = sin(a);
-  return vec3(16.0 * s * s * s, 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a) + 2.5, 0.0) / 17.0;
-}
 vec3 path(float t) {
-  float dir = aSeed.x > 0.5 ? 1.0 : -1.0;
-  vec3 h = heartAt(dir * (uTrace * 1.15 - aSeed.y * 0.16 + t)) * uHeart * (1.03 + (aSeed.z - 0.5) * 0.12);
-  h.z += 0.35 + aSeed.w * 0.3;
+  // Threads of light wind up around the heart, passing behind it and in front
+  float climb = clamp(uTrace * 1.35 - aSeed.y * 0.3 + t, 0.0, 1.0);
+  float coil = aSeed.x * 6.2832 + climb * 9.0;
+  float girth = 0.3 + 0.62 * sin(PI * clamp(climb * 0.92 + 0.08, 0.0, 1.0));
+  vec3 h = vec3(cos(coil) * girth + 0.12 - climb * 0.12, mix(-0.95, 1.3, climb), sin(coil) * girth) * uHeart;
   float ang = aSeed.y * 6.2832 + (uTime * 0.9 + t * 9.0);
   float rad = mix(0.3, 1.15, aSeed.z) * uSwirlR + 0.08;
   vec3 s = uStage + vec3(cos(ang) * uTan.x * 9.5, sin(ang) * uTan.y * 8.5, 0.0) * rad;
@@ -459,7 +466,7 @@ void main() {
   c += texture2D(uTex, vUv + uTexel * vec2(1.0, 1.0)).rgb;
   c = min(c * 0.25, vec3(3.0));
   float l = max(c.r, max(c.g, c.b));
-  gl_FragColor = vec4(c * smoothstep(0.42, 1.05, l), 1.0);
+  gl_FragColor = vec4(c * smoothstep(0.5, 1.1, l), 1.0);
 }
 `;
 
@@ -484,14 +491,15 @@ uniform vec4 uPhoto; // left, bottom, right, top in uv
 varying vec2 vUv;
 void main() {
   vec4 s = texture2D(uTex, vUv);
-  vec3 glow = texture2D(uGlowA, vUv).rgb * 0.55 + texture2D(uGlowB, vUv).rgb * 0.75;
+  vec3 glow = texture2D(uGlowA, vUv).rgb * 0.42 + texture2D(uGlowB, vUv).rgb * 0.6;
   // Nothing but solid petals may touch the photograph: no glow, stars or tint on it.
   vec2 in2 = step(uPhoto.xy, vUv) * step(vUv, uPhoto.zw);
   float m = in2.x * in2.y * uPhotoMask;
   s *= mix(1.0, smoothstep(0.75, 0.98, s.a), m);
   glow *= 1.0 - m;
   vec3 c = s.rgb + glow * uBloom;
-  c = 1.0 - exp(-c * 1.5);
+  c = 1.0 - exp(-c * 1.6);
+  c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.28));
   float a = max(s.a, max(c.r, max(c.g, c.b)));
   float hem = mix(1.0, smoothstep(0.0, uHemStart, vUv.y), uHem);
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;

@@ -6,13 +6,12 @@ import {
   createRng,
   distanceFromPhoto,
   fillRegion,
-  heartOutline,
-  insideHeart,
   zoneAt,
   type Point,
   type Rng,
   type Zone,
 } from "./shapes";
+import { growHeart, VESSEL_ENDS, type HeartPart } from "./heart";
 import type { Species } from "./petals";
 
 type RGB = readonly [number, number, number];
@@ -37,6 +36,15 @@ const FRAME: Record<Exclude<Zone, "photo" | "outside">, RGB[]> = {
   veil: palette("8c1233 c21b40 e23a58 a31538 f0566c"),
   gold: palette("ffc64a ffe08e ffb02e"),
 };
+/** Living colours for the heart: red muscle, scarlet aorta, violet veins, golden arteries. */
+const HEART: Record<HeartPart, RGB[]> = {
+  muscle: palette("c40f2c dd1f3e ef3e55 a80d33 f2586a cf2358"),
+  atrium: palette("d63c62 b81f4c ee6c84 c22a55"),
+  aorta: palette("ff4a2e ff6a3a f23420 ff8350"),
+  pulmonary: palette("6a47ea 8b5ff5 5542dc a479ff"),
+  cava: palette("4f3fd6 6a3fd0 7d62f5"),
+  coronary: palette("ffd98a fff1d6 ffc65c"),
+};
 const HALO = palette("ff8cc0 c39bff ffcf6a d23f97 fff0dc");
 
 const pick = <T>(list: readonly T[], rng: Rng): T => {
@@ -52,15 +60,20 @@ export type InstanceSet = {
   field: Float32Array;
   frame: Float32Array;
   seed: Float32Array;
+  heartNormal: Float32Array;
+  heartColor: Float32Array;
   gardenColor: Float32Array;
   frameColor: Float32Array;
 };
 
+type V3 = [number, number, number];
 type V4 = [number, number, number, number];
 type Item = {
   species: Species;
   scatter: V4;
   heart: V4;
+  heartNormal: V3;
+  heartColor: RGB;
   field: V4;
   frame: V4;
   seed: V4;
@@ -80,6 +93,8 @@ function pack(items: Item[]): InstanceSet {
     field: new Float32Array(n * 4),
     frame: new Float32Array(n * 4),
     seed: new Float32Array(n * 4),
+    heartNormal: new Float32Array(n * 3),
+    heartColor: new Float32Array(n * 3),
     gardenColor: new Float32Array(n * 3),
     frameColor: new Float32Array(n * 3),
   };
@@ -89,6 +104,8 @@ function pack(items: Item[]): InstanceSet {
     set.field.set(it.field, i * 4);
     set.frame.set(it.frame, i * 4);
     set.seed.set(it.seed, i * 4);
+    set.heartNormal.set(it.heartNormal, i * 3);
+    set.heartColor.set(it.heartColor, i * 3);
     set.gardenColor.set(it.gardenColor, i * 3);
     set.frameColor.set(it.frameColor, i * 3);
   });
@@ -197,51 +214,29 @@ export function buildFlowers(total: number, seed = 2027): Map<Species, InstanceS
     }),
   ];
 
-  // Heart spots: a heaped pale border and a coloured interior.
-  const borderCount = Math.round(total * 0.24);
-  const interior = fillRegion(
-    total - borderCount,
-    { minX: -1, maxX: 1, minY: -0.9, maxY: 0.9 },
-    (p) => insideHeart({ x: p.x * 1.06, y: p.y * 1.06 }),
-    rng,
-  );
-  const heart: { spot: V4; white: boolean }[] = [];
-  for (let i = 0; i < borderCount; i++) {
-    const o = heartOutline((i + rng() * 0.8) / borderCount);
-    const spread = (rng() + rng() - 1) * 0.055;
-    heart.push({
-      spot: [
-        o.x * (1 + spread),
-        o.y * (1 + spread) + (rng() - 0.5) * 0.02,
-        (rng() - 0.2) * 0.12,
-        0.02 + rng() * 0.03,
-      ],
-      white: true,
-    });
-  }
-  for (const p of interior.points) {
-    const big = rng() < 0.24;
-    heart.push({
-      spot: [p.x, p.y, (rng() - 0.5) * 0.22, big ? 0.034 + rng() * 0.03 : 0.013 + rng() * 0.017],
-      white: false,
-    });
-  }
+  const heart = growHeart(total, rng);
 
   const buckets = new Map<Species, Item[]>();
   const order = fillOrder(total, rng);
   for (let i = 0; i < total; i++) {
-    const h = heart[i];
+    const h = heart.spots[i];
     const f = frame[order[i] ?? i];
     if (!h || !f) continue;
-    const species = h.white ? (rng() < 0.62 ? "daisy" : "blossom") : speciesFor(rng);
+    const white = rng() < 0.24;
+    const species = white ? (rng() < 0.62 ? "daisy" : "blossom") : speciesFor(rng);
     const item: Item = {
       species,
       scatter: scatterSpot(rng, 0.07 + Math.pow(rng(), 3) * 0.26),
-      heart: h.spot,
-      field: gardenSpot(rng, h.white),
+      heart: [
+        ...h.position,
+        heart.spacing * (h.part === "coronary" ? 0.62 : 0.72 + Math.pow(rng(), 2) * 0.6),
+      ],
+      heartNormal: h.normal,
+      heartColor: pick(HEART[h.part], rng),
+      field: gardenSpot(rng, white),
       frame: [f.p.x, f.p.y, f.z, f.size],
       seed: seed4(rng),
-      gardenColor: h.white ? pick(WHITE, rng) : pick(GARDEN[species], rng),
+      gardenColor: white ? pick(WHITE, rng) : pick(GARDEN[species], rng),
       frameColor: frameColor(f.p, f.zone, rng),
     };
     const list = buckets.get(species);
@@ -285,13 +280,24 @@ export function buildHeroes(total: number, seed = 91): Map<Species, InstanceSet>
       const x = (k - 0.5) * 1.24;
       frame = [x, -0.68 + 0.42 * x * x - rng() * 0.12, 0.06, 0.036 + rng() * 0.034];
     }
-    const spot = heartOutline(rng());
-    const inset = Math.sqrt(rng()) * 0.85;
+    // In the heart, blossoms open where the vessels end; the others wait inside it.
+    const end = VESSEL_ENDS[i % VESSEL_ENDS.length] ?? [0, 0, 0];
+    const blooming = i < VESSEL_ENDS.length * 2;
+    const nudge = i < VESSEL_ENDS.length ? 0 : 0.075;
     const side = i % 2 === 0 ? 1 : -1;
     const item: Item = {
       species,
       scatter: scatterSpot(rng, 0.16 + rng() * 0.2),
-      heart: [spot.x * inset, spot.y * inset, 0.1 + rng() * 0.05, 0.05 + rng() * 0.035],
+      heart: blooming
+        ? [
+            end[0] + (rng() - 0.5) * nudge * 2,
+            end[1] - nudge * 0.9,
+            end[2] + nudge,
+            0.105 - nudge * 0.4,
+          ]
+        : [0, -0.1, -0.1, 0.05],
+      heartNormal: [(rng() - 0.5) * 0.7, 0.35, 0.85],
+      heartColor: pick(palette("ff8fb0 ffb95e fff0e0 ff5f8f"), rng),
       field: [
         // Kept in world units by the shader (seed.y < 0 marks a hero).
         side * (0.55 + Math.pow(rng(), 1.4) * 2.6),
@@ -321,15 +327,23 @@ export function buildDust(total: number, seed = 7): InstanceSet {
   const tones = palette("ffd98a fff1cf ffb3d6 d9b8ff ffc46a");
   return pack(
     Array.from({ length: total }, () => {
-      const o = heartOutline(rng());
-      const k = rng() < 0.55 ? 1 + (rng() - 0.5) * 0.24 : Math.sqrt(rng());
+      const turn = rng() * Math.PI * 2;
+      const rise = rng() * 2 - 1;
+      const reach = Math.sqrt(1 - rise * rise) * (0.72 + rng() * 0.35);
       const a = rng() * Math.PI * 2;
       const r = 0.96 + Math.pow(rng(), 1.7) * 0.75;
       const tone = pick(tones, rng);
       return {
         species: "daisy" as Species,
         scatter: scatterSpot(rng, 0.03 + rng() * 0.05),
-        heart: [o.x * k, o.y * k, (rng() - 0.3) * 0.4, 0.012 + rng() * 0.016] as V4,
+        heart: [
+          Math.cos(turn) * reach + 0.05,
+          rise * 1.25 + 0.12,
+          Math.sin(turn) * reach,
+          0.01 + rng() * 0.013,
+        ] as V4,
+        heartNormal: [0, 0, 1] as V3,
+        heartColor: tone,
         field: [
           rng() * 2 - 1,
           0.2 + Math.pow(rng(), 1.5) * 3.6,

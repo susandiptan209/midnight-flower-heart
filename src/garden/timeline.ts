@@ -4,13 +4,13 @@ import { Garden } from "./garden";
 /** When each scene begins, in seconds. The scenes overlap, so it plays as one movement. */
 export const SCENES = {
   appear: 0,
-  heart: 3.6,
-  dissolve: 10,
-  garden: 12.4,
-  butterflies: 16.2,
-  gather: 23.6,
-  portrait: 27.4,
-  calm: 32.5,
+  heart: 3,
+  dissolve: 11.8,
+  garden: 14.2,
+  butterflies: 18,
+  gather: 25.4,
+  portrait: 29.2,
+  calm: 34.3,
 } as const;
 
 /** One timeline drives every scene; each scene is its own labelled block. */
@@ -22,18 +22,27 @@ export function createTimeline(garden: Garden, photo: HTMLElement, onCalm: () =>
 
   // 1. Flowers appear in the dark
   tl.to(u.uStars, { value: 1, duration: 3, ease: "sine.inOut" }, SCENES.appear);
-  tl.to(u.uAppear, { value: 1, duration: 5, ease: "power1.in" }, SCENES.appear);
+  tl.to(u.uAppear, { value: 1, duration: 4.6, ease: "none" }, SCENES.appear);
   tl.to(v, { z: 10, duration: 7.5, ease: "sine.inOut" }, SCENES.appear);
   tl.fromTo(v, { roll: 0.09 }, { roll: 0, duration: 7.5, ease: "sine.inOut" }, SCENES.appear);
 
-  // 2. They find each other and become a heart
+  // 2. They find each other and become a living heart
   tl.to(u.uToHeart, { value: 1, duration: 4.4, ease: "sine.inOut" }, SCENES.heart);
+  tl.fromTo(
+    u.uTurn,
+    { value: -0.6 },
+    { value: 0.34, duration: 9.4, ease: "sine.inOut" },
+    SCENES.heart,
+  );
   tl.to(u.uTrail, { value: 1, duration: 0.8 }, SCENES.heart + 0.4);
-  tl.to(u.uTrace, { value: 1, duration: 4.6, ease: "power1.inOut" }, SCENES.heart + 0.4);
-  tl.to(u.uTrail, { value: 0, duration: 0.9 }, SCENES.heart + 4.2);
-  for (const beat of [8.3, 9.2]) {
-    tl.to(u.uPulse, { value: 0.055, duration: 0.16, ease: "power2.out" }, beat);
-    tl.to(u.uPulse, { value: 0, duration: 0.6, ease: "power2.inOut" }, beat + 0.16);
+  tl.to(u.uTrace, { value: 1, duration: 5, ease: "power1.inOut" }, SCENES.heart + 0.4);
+  tl.to(u.uTrail, { value: 0, duration: 0.9 }, SCENES.heart + 4.6);
+  // Lub-dub, lub-dub
+  for (const beat of [7.5, 8.6, 9.7, 10.8]) {
+    tl.to(u.uPulse, { value: 1, duration: 0.13, ease: "power2.out" }, beat);
+    tl.to(u.uPulse, { value: 0.15, duration: 0.17, ease: "sine.inOut" }, beat + 0.13);
+    tl.to(u.uPulse, { value: 0.6, duration: 0.12, ease: "power2.out" }, beat + 0.3);
+    tl.to(u.uPulse, { value: 0, duration: 0.5, ease: "power2.inOut" }, beat + 0.42);
   }
 
   // 3. The heart lets go, and we fall through it into the garden

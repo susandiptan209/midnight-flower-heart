@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Music2, RotateCcw } from "lucide-react";
-import soundtrack from "@/assets/soundtrack.mp3.asset.json";
 import { useSoundtrack } from "@/hooks/use-soundtrack";
 import { formatVisits } from "@/lib/newyear";
 import { visitorSession } from "@/lib/visitor";
@@ -73,7 +72,7 @@ export function Experience() {
 
   return (
     <main className="relative">
-      <audio ref={music.ref} src={soundtrack.url} preload="metadata" />
+      <audio ref={music.ref} src="/soundtrack.mp3" preload="metadata" />
 
       <section className="relative">
         <GardenStage ref={garden} onCalm={onCalm} />
@@ -129,10 +128,10 @@ export function Experience() {
               {music.playing ? "music on" : "music off"}
             </button>
           </div>
-          {visit.data?.visits != null && (
+          {(visit.isSuccess || visit.isError) && (
             <p className="corner-bottom corner-left fixed z-30 animate-in text-[0.6875rem] tracking-[0.1em] whitespace-nowrap text-foreground/70 tabular-nums duration-1000 fade-in">
               <span aria-hidden>👁 </span>
-              {formatVisits(visit.data.visits)}
+              {visit.data?.visits == null ? "Visits unavailable" : formatVisits(visit.data.visits)}
             </p>
           )}
           <div className="corner-bottom corner-right fixed z-30 animate-in duration-1000 fade-in">

@@ -1,6 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { Garden } from "@/garden/garden";
-import eyes from "@/assets/her-eyes.webp.asset.json";
 import { PHOTO_H, PHOTO_W } from "@/garden/shapes";
 
 export type GardenHandle = { play: () => void; replay: () => void };
@@ -179,7 +178,7 @@ export function GardenStage({ ref, onCalm }: { ref: Ref<GardenHandle>; onCalm: (
     <div ref={stage} className="relative isolate h-svh">
       <img
         ref={photo}
-        src={eyes.url}
+        src="/her-eyes.webp"
         width={PHOTO_W}
         height={PHOTO_H}
         alt="Her eyes, looking right at you"

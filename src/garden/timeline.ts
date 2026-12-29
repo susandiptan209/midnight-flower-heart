@@ -79,7 +79,7 @@ export function createTimeline(garden: Garden, photo: HTMLElement, onCalm: () =>
   tl.to(u.uSwirlR, { value: 0.42, duration: 4, ease: "power1.inOut" }, SCENES.gather + 2.6);
   tl.to(u.uTrail, { value: 0, duration: 1.8 }, SCENES.portrait + 1.6);
 
-  // The petals open around her eyes
+  // A lotus of flowers opens around her eyes
   tl.to(u.uToFrame, { value: 1, duration: 5.2, ease: "sine.inOut" }, SCENES.portrait);
   tl.fromTo(
     photo,
@@ -88,6 +88,8 @@ export function createTimeline(garden: Garden, photo: HTMLElement, onCalm: () =>
     SCENES.portrait + 1.8,
   );
   tl.to(u.uPhotoMask, { value: 1, duration: 3, ease: "sine.in" }, SCENES.portrait + 2);
+
+  tl.to(u.uAura, { value: 1, duration: 4, ease: "sine.inOut" }, SCENES.portrait + 1.4);
 
   // 6. Peace
   tl.to(v, { tempo: 0.5, duration: 4, ease: "sine.inOut" }, SCENES.portrait + 2);

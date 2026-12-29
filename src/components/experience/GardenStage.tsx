@@ -16,17 +16,19 @@ async function run(
   onCalm: () => void,
   cancelled: () => boolean,
 ): Promise<Running | null> {
-  const [{ default: gsap }, { Garden, chooseQuality }, { createTimeline }] = await Promise.all([
-    import("gsap"),
-    import("@/garden/garden"),
-    import("@/garden/timeline"),
-  ]);
+  const [{ default: gsap }, { Garden, chooseQuality, lotusReach }, { createTimeline }] =
+    await Promise.all([import("gsap"), import("@/garden/garden"), import("@/garden/timeline")]);
   await photo.decode().catch(() => undefined);
   if (cancelled()) return null;
 
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const steady = import.meta.env.DEV && window.location.search.includes("steady");
-  const garden = new Garden(canvas, chooseQuality(), !steady);
+  const garden = new Garden(
+    canvas,
+    chooseQuality(),
+    !steady,
+    lotusReach(photo.getBoundingClientRect(), canvas.getBoundingClientRect(), stage.clientHeight),
+  );
   const fit = () => garden.fit(photo.getBoundingClientRect(), stage.clientHeight);
 
   let calm = false;

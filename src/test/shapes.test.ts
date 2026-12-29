@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { buildFlowers, buildHeroes } from "@/garden/layout";
 import { growHeart, heartDistance } from "@/garden/heart";
-import { createRng, distanceFromPhoto, veilEdge, PHOTO_HALF_H } from "@/garden/shapes";
+import { createRng, distanceFromPhoto, petalAt } from "@/garden/shapes";
+
+const phone = { x: 0.76, y: 1 };
+const desktop = { x: 1.15, y: 0.58 };
 
 describe("flower formations", () => {
   it("leaves the photograph clear: no flower reaches more than a sliver over its edge", () => {
-    for (const set of [...buildFlowers(2400).values(), ...buildHeroes(56).values()]) {
+    for (const set of [
+      ...buildFlowers(2400, phone).values(),
+      ...buildFlowers(2400, desktop).values(),
+      ...buildHeroes(56).values(),
+    ]) {
       for (let i = 0; i < set.count; i++) {
         const [x = 0, y = 0, , size = 0] = set.frame.subarray(i * 4, i * 4 + 4);
         expect(size - distanceFromPhoto({ x, y })).toBeLessThan(0.02);
@@ -14,7 +21,7 @@ describe("flower formations", () => {
   });
 
   it("uses every flower asked for", () => {
-    const total = [...buildFlowers(3600).values()].reduce((n, s) => n + s.count, 0);
+    const total = [...buildFlowers(3600, phone).values()].reduce((n, s) => n + s.count, 0);
     expect(total).toBe(3600);
   });
 
@@ -31,7 +38,13 @@ describe("flower formations", () => {
     }
   });
 
-  it("continues the veil's golden edge from where the photograph ends", () => {
-    expect(veilEdge(870 / 1920 - 0.5)).toBeCloseTo(-PHOTO_HALF_H, 2);
+  it("opens as separate petals with sky between the tips, never one solid outline", () => {
+    const step = Math.PI / 10;
+    const at = (angle: number, r: number) =>
+      petalAt({ x: Math.sin(angle) * r * phone.x, y: Math.cos(angle) * r * phone.y }, phone);
+    expect(at(0, 0.97)?.ring).toBe(2);
+    expect(at(step, 0.97)).toBeNull();
+    expect(at(0, 0.4)?.ring).toBe(0);
+    expect(at(0, 1.02)).toBeNull();
   });
 });

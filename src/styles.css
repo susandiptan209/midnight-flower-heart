@@ -148,7 +148,7 @@
 
 /* The photo sits a little above centre, whole and uncropped, sized to leave room for its flowers. */
 @utility eyes-photo {
-  width: min(86vw, 84svh, 54rem);
+  width: min(86vw, 68svh, 52rem);
   height: auto;
   top: 45%;
   left: 50%;

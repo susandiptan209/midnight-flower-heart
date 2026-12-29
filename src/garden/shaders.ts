@@ -4,7 +4,7 @@ const COMMON = /* glsl */ `
 #define PI 3.14159265
 uniform float uTime, uMotion, uAppear, uToHeart, uToField, uToSwirl, uToFrame;
 uniform float uTurn, uPulse, uSwirlR, uHeart, uFieldW, uFrameW;
-uniform vec2 uTan, uFrameC, uFrameS, uFrameShift;
+uniform vec2 uTan, uFrameC, uFrameS, uReach;
 uniform vec3 uStage;
 const float GROUND = -3.0;
 const float HALF_H = ${(643 / 1920 / 2).toFixed(6)};
@@ -34,7 +34,7 @@ attribute vec4 aScatter, aHeart, aField, aFrame, aSeed;
 attribute vec3 aHeartNormal, aHeartColor, aGardenColor, aFrameColor;
 uniform float uHero;
 
-struct Formation { vec3 pos; float size; float heart; float field; float swirl; float frame; float travel; };
+struct Formation { vec3 pos; float size; float heart; float field; float swirl; float frame; float travel; float wave; };
 
 Formation formation() {
   Formation f;
@@ -87,6 +87,11 @@ Formation formation() {
 
   // 5. Her frame of flowers
   vec3 fr = frameToWorld(aFrame.xyz);
+  // The lotus breathes outward from her eyes; loose blossoms wander around it
+  float ell = length(aFrame.xy / uReach);
+  fr.xy += (fr.xy - uStage.xy - uFrameC) * 0.022 * smoothstep(0.3, 1.0, ell) * (0.5 + 0.5 * sin(t * 0.8 - ell * 2.5)) * uMotion;
+  float free = step(0.24, abs(aFrame.z) + step(1.0, ell)) * smoothstep(0.93, 1.1, ell);
+  fr.xy += vec2(sin(t * 0.36 + aSeed.x * 40.0), cos(t * 0.3 + aSeed.y * 40.0)) * 0.05 * free * uFrameW * uMotion;
   fr.xy += vec2(sin(t * 0.7 + aFrame.y * 9.0), cos(t * 0.6 + aFrame.x * 9.0)) * 0.0028 * uFrameW * uMotion;
   pos = mix(pos, fr, f.frame);
   vec2 off = pos.xy - uStage.xy;
@@ -94,6 +99,8 @@ Formation formation() {
   size = mix(size, aFrame.w * uFrameW, f.frame);
 
   size *= stagger(uAppear, aSeed.z, 2.2);
+  // Light travels slowly outward through the petals
+  f.wave = pow(0.5 + 0.5 * sin(ell * 7.5 - t * 1.5), 3.0) * f.frame * uMotion;
   f.pos = pos;
   f.size = size;
   return f;
@@ -175,7 +182,7 @@ void main() {
   vTint = mix(aGardenColor, aHeartColor, smoothstep(0.15, 0.95, inHeart));
   vTint = mix(vTint, aFrameColor, smoothstep(0.1, 0.9, max(f.swirl * 0.85, f.frame)));
   float flicker = sin(uTime * (1.2 + aSeed.y * 2.2) + aSeed.x * 60.0);
-  vGlow = 0.86 + 0.2 * flicker * mix(1.0, 0.45, f.frame) + 0.12 * aSeed.z + 0.22 * uPulse * inHeart + 0.16 * f.frame;
+  vGlow = 0.86 + 0.2 * flicker * mix(1.0, 0.45, f.frame) + 0.12 * aSeed.z + 0.22 * uPulse * inHeart + 0.1 * f.frame + 0.42 * f.wave;
   float fogEnd = mix(30.0, 34.0, inField);
   vFog = smoothstep(9.0, fogEnd, dist) * 0.96;
 }
@@ -330,7 +337,7 @@ vec3 route(float t) {
   p = mix(p, s, sw);
   // Around her: above the crown or below the hem, never across the photograph
   float up = step(0.42, aSeed.w);
-  float band = mix(-0.74, 0.8, up);
+  float band = mix(-0.86, 0.86, up) * uReach.y;
   vec3 c = vec3(sin(t * 0.21 + a) * 0.5 + sin(t * 0.47 + b) * 0.12, band + sin(t * 0.37 + b) * 0.13 + sin(t * 1.3 + a) * 0.02, 0.16 + 0.1 * aSeed.z);
   return mix(p, frameToWorld(c), stagger(uToFrame, aSeed.z, 1.0));
 }
@@ -419,6 +426,35 @@ varying float vU, vA, vS;
 void main() {
   float g = pow(1.0 - vU, 2.2) * (1.0 - vS * vS) * vA;
   gl_FragColor = vec4(vec3(1.0, 0.84, 0.55) * g, g * 0.4);
+}
+`;
+
+/** Dawn behind the lotus: one soft breath of light with slow rays. */
+export const auraVertex = /* glsl */ `
+${COMMON}
+varying vec2 vUv;
+void main() {
+  vUv = position.xy * 1.5;
+  vec3 p = uStage + vec3(uFrameC + position.xy * 1.5 * uReach * uFrameW * 1.25, -1.6);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+
+export const auraFragment = /* glsl */ `
+precision highp float;
+uniform float uTime, uAura;
+varying vec2 vUv;
+void main() {
+  float r = length(vUv);
+  float a = atan(vUv.x, vUv.y);
+  float t = uTime * 0.12;
+  float rays = 0.5 + 0.5 * sin(a * 10.0 + t);
+  rays = mix(rays, 0.5 + 0.5 * sin(a * 23.0 - t * 1.7), 0.35);
+  float fall = pow(max(0.0, 1.0 - r / 1.5), 2.0);
+  float breath = 0.9 + 0.1 * sin(uTime * 0.8);
+  vec3 c = mix(vec3(1.0, 0.56, 0.36), vec3(0.52, 0.28, 0.92), smoothstep(0.25, 1.1, r));
+  float g = fall * mix(0.62, 1.0, rays * smoothstep(0.35, 1.0, r)) * breath * uAura;
+  gl_FragColor = vec4(c * g * 0.5, g * 0.3);
 }
 `;
 

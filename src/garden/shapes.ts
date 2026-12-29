@@ -60,38 +60,50 @@ export function fillRegion(
 }
 
 // ---------------------------------------------------------------------------
-// The floral silhouette, in photo units: the photo is 1 wide, centred on 0,0.
+// The lotus that opens around the photo. Units: the photo is 1 wide, centred on 0,0.
 
 export const PHOTO_W = 1920;
 export const PHOTO_H = 643;
 export const PHOTO_HALF_H = PHOTO_H / PHOTO_W / 2;
-export const SILHOUETTE: Bounds = { minX: -0.72, maxX: 0.72, minY: -0.86, maxY: 0.82 };
 
-export type Zone = "photo" | "skin" | "hair" | "veil" | "gold" | "outside";
+/** How far the lotus reaches sideways and up or down, in photo widths. */
+export type Reach = { x: number; y: number };
 
-function halfWidth(y: number): number {
-  if (y > 0.12) return 0.6 * Math.sqrt(Math.max(0, 1 - ((y - 0.12) / 0.7) ** 2));
-  if (y > -0.3) return 0.6;
-  const k = Math.min(1, (-0.3 - y) / 0.4);
-  return 0.6 + 0.1 * k * k * (3 - 2 * k);
+/** Three rings of petals; the innermost lies on top. `tip` is a share of the full reach. */
+const RINGS = [
+  { count: 10, tip: 0.67, turn: 0 },
+  { count: 10, tip: 0.85, turn: Math.PI / 10 },
+  { count: 10, tip: 1, turn: 0 },
+] as const;
+
+export type PetalSpot = {
+  ring: 0 | 1 | 2;
+  /** 0 at the heart of the lotus, 1 at the petal's tip. */
+  along: number;
+  /** -1 and 1 at the petal's edges. */
+  across: number;
+};
+
+/** Which giant petal covers a point, or null in the open sky between and beyond them. */
+export function petalAt({ x, y }: Point, reach: Reach): PetalSpot | null {
+  const px = x / reach.x;
+  const py = y / reach.y;
+  const r = Math.hypot(px, py);
+  const angle = Math.atan2(px, py);
+  for (const ring of [0, 1, 2] as const) {
+    const { count, tip, turn } = RINGS[ring];
+    const along = r / tip;
+    if (along >= 1) continue;
+    const step = (Math.PI * 2) / count;
+    const off = angle - turn - Math.round((angle - turn) / step) * step;
+    const half = tip * 0.205 * Math.sin(Math.PI * Math.pow(along, 1.25)) ** 0.75;
+    const across = (r * Math.sin(off)) / Math.max(half, 1e-4);
+    if (Math.abs(across) < 1) return { ring, along, across };
+  }
+  return null;
 }
 
-/** Carries on the golden edge of the red veil that crosses the photograph. */
-export function veilEdge(x: number): number {
-  const beyond = Math.min(1, Math.max(0, (x + 0.047) / 0.6));
-  return -PHOTO_HALF_H - 0.256 * (x + 0.047) - 0.05 * Math.sin(Math.PI * beyond);
-}
-
-export function zoneAt({ x, y }: Point): Zone {
-  if (Math.abs(x) < 0.5 && Math.abs(y) < PHOTO_HALF_H) return "photo";
-  if (y > SILHOUETTE.maxY || y < SILHOUETTE.minY + 0.45 * x * x) return "outside";
-  if (Math.abs(x) > halfWidth(y)) return "outside";
-  const edge = veilEdge(x);
-  if (Math.abs(y - edge) < 0.017) return "gold";
-  if (y < edge) return "veil";
-  if ((x / 0.4) ** 2 + (y / 0.52) ** 2 < 1) return "skin";
-  return "hair";
-}
+export const overPhoto = ({ x, y }: Point) => Math.abs(x) < 0.5 && Math.abs(y) < PHOTO_HALF_H;
 
 /** How far a point sits outside the photo's edge (0 when over the photo). */
 export function distanceFromPhoto({ x, y }: Point): number {

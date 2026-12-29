@@ -2,14 +2,14 @@
 import {
   MAX_PHOTO_OVERLAP,
   PHOTO_HALF_H,
-  SILHOUETTE,
   createRng,
   distanceFromPhoto,
   fillRegion,
-  zoneAt,
+  overPhoto,
+  petalAt,
   type Point,
+  type Reach,
   type Rng,
-  type Zone,
 } from "./shapes";
 import { growHeart, VESSEL_ENDS, type HeartPart } from "./heart";
 import type { Species } from "./petals";
@@ -30,12 +30,12 @@ const GARDEN: Record<Species, RGB[]> = {
   lily: palette("ff8cc0 e23fa6 ffc2dc c86bff ffe0ea"),
   peony: palette("ee3352 ff4d86 d92c92 ff7a63"),
 };
-const FRAME: Record<Exclude<Zone, "photo" | "outside">, RGB[]> = {
-  hair: palette("3d1a78 5b2fc4 7a45e8 a93bb8 d23f97 4a3fce"),
-  skin: palette("ffb27a ff9d6b ffc79c f5836a f79c98 ffd9ae"),
-  veil: palette("8c1233 c21b40 e23a58 a31538 f0566c"),
-  gold: palette("ffc64a ffe08e ffb02e"),
-};
+/** The lotus, ring by ring: base to tip, then the light along each petal's edge. */
+const LOTUS = [
+  { body: palette("f2683c ff8f4a ffb066 ff9c8a ffc9a8"), rim: palette("fff0cf ffe2a8") },
+  { body: palette("a81560 d42a7e f04c98 ff7db4 ffa9cd"), rim: palette("ffdcec ffc4de") },
+  { body: palette("3f22b0 5f38dc 8457f2 a57bff c6a8ff"), rim: palette("e6d9ff d3bdff") },
+] as const;
 /** Living colours for the heart: red muscle, scarlet aorta, violet veins, golden arteries. */
 const HEART: Record<HeartPart, RGB[]> = {
   muscle: palette("c40f2c dd1f3e ef3e55 a80d33 f2586a cf2358"),
@@ -120,26 +120,17 @@ const scatterSpot = (rng: Rng, size: number): V4 => [
   size,
 ];
 
-/** Hair falls in wavy strands, the veil in diagonal folds. */
-function frameColor(p: Point, zone: Zone, rng: Rng): RGB {
-  if (zone === "photo" || zone === "outside") return pick(HALO, rng);
-  const list = FRAME[zone];
-  let k = rng();
-  if (zone === "hair") {
-    const angle = Math.atan2(p.x, p.y + 0.35);
-    const strand = Math.sin(angle * 15 + Math.sin(p.y * 7 + p.x * 3) * 1.7);
-    k = (strand * 0.5 + 0.5) * 0.72 + k * 0.28;
-  } else if (zone === "veil") {
-    const fold = Math.sin((p.y * 1.5 + p.x * 0.55) * 26 + Math.sin(p.x * 6) * 1.2);
-    const order = [0, 3, 1, 2, 4];
-    const i = order[Math.min(4, Math.floor(((fold * 0.5 + 0.5) * 0.75 + k * 0.25) * 5))] ?? 1;
-    return list[i] ?? pick(list, rng);
-  } else if (zone === "skin") {
-    // Warmest at the brow, deeper towards the hairline.
-    const depth = Math.min(1, (p.x / 0.4) ** 2 + (p.y / 0.52) ** 2);
-    if (rng() < (depth - 0.55) * 1.4) return pick(palette("e2695c d9567a f5836a"), rng);
-  }
-  return list[Math.min(list.length - 1, Math.floor(k * list.length))] ?? pick(list, rng);
+/** Each giant petal deepens at its base, glows at its tip and is edged in light. */
+function lotusColor(p: Point, reach: Reach, rng: Rng): RGB {
+  const spot = petalAt(p, reach);
+  if (!spot) return pick(HALO, rng);
+  const tone = LOTUS[spot.ring];
+  if (Math.abs(spot.across) > 0.8 || spot.along > 0.955) return pick(tone.rim, rng);
+  // The part tucked under the ring in front stays in shade.
+  const start = [0.2, 0.5, 0.62][spot.ring] ?? 0;
+  const k = Math.min(1, Math.max(0, (spot.along - start) / (0.95 - start)));
+  const i = Math.floor((k + (rng() - 0.5) * 0.24) * tone.body.length);
+  return tone.body[Math.min(tone.body.length - 1, Math.max(0, i))] ?? pick(tone.body, rng);
 }
 
 function gardenSpot(rng: Rng, white: boolean): V4 {
@@ -163,10 +154,10 @@ function speciesFor(rng: Rng): Species {
   return "peony";
 }
 
-export function buildFlowers(total: number, seed = 2027): Map<Species, InstanceSet> {
+export function buildFlowers(total: number, reach: Reach, seed = 2027): Map<Species, InstanceSet> {
   const rng = createRng(seed);
 
-  // Portrait silhouette spots: a fine row hugging the photo, then an even mosaic, then strays.
+  // Lotus spots: a fine row hugging the photo, then the petals, then strays in the air.
   const edgeRow: Point[] = [];
   const stepX = 0.0165;
   for (let x = -0.5; x <= 0.5; x += stepX) {
@@ -175,41 +166,35 @@ export function buildFlowers(total: number, seed = 2027): Map<Species, InstanceS
   for (let y = -PHOTO_HALF_H; y <= PHOTO_HALF_H; y += stepX) {
     edgeRow.push({ x: 0.509, y }, { x: -0.509, y });
   }
-  const strays = Math.round(total * 0.07);
-  const mosaic = fillRegion(
+  const strays = Math.round(total * 0.08);
+  const petals = fillRegion(
     total - edgeRow.length - strays,
-    SILHOUETTE,
-    (p) => {
-      const z = zoneAt(p);
-      return z !== "photo" && z !== "outside" && distanceFromPhoto(p) > 0.012;
-    },
+    { minX: -reach.x, maxX: reach.x, minY: -reach.y, maxY: reach.y },
+    (p) => !overPhoto(p) && distanceFromPhoto(p) > 0.012 && petalAt(p, reach) !== null,
     rng,
   );
-
-  type FrameSpot = { p: Point; z: number; size: number; zone: Zone };
+  type FrameSpot = { p: Point; z: number; size: number };
   const frame: FrameSpot[] = [
-    ...edgeRow.map((p) => ({ p, z: 0.004, size: 0.0175, zone: zoneAt(p) })),
-    ...mosaic.points.map((p) => {
-      const size = mosaic.spacing * (0.62 + rng() * 0.5);
-      const zone = zoneAt(p);
-      // Ragged hem and outline, so the figure dissolves into petals instead of ending.
-      const hem = Math.max(0, (-0.52 - p.y) / 0.34);
-      const loose = hem * hem * rng();
+    ...edgeRow.map((p) => ({ p, z: 0.004, size: 0.0175 })),
+    ...petals.points.map((p) => {
+      const spot = petalAt(p, reach);
+      const ring = spot?.ring ?? 2;
+      const across = spot?.across ?? 0;
+      const size = petals.spacing * (0.72 + rng() * 0.42);
       return {
-        p: { x: p.x + (rng() - 0.5) * loose * 0.3, y: p.y - loose * 0.12 },
-        z: (rng() - 0.5) * 0.05 + loose * 0.2,
-        size: Math.min(size, distanceFromPhoto(p) + MAX_PHOTO_OVERLAP) * (1 - loose * 0.35),
-        zone,
+        p,
+        // Rings step back, and each petal is hollowed like a shallow boat.
+        z: 0.05 - ring * 0.07 + across * across * 0.035 + (rng() - 0.5) * 0.012,
+        size: Math.min(size, distanceFromPhoto(p) + MAX_PHOTO_OVERLAP),
       };
     }),
     ...Array.from({ length: strays }, () => {
       const a = rng() * Math.PI * 2;
-      const r = 1.04 + Math.pow(rng(), 1.6) * 0.5;
+      const r = 0.94 + Math.pow(rng(), 1.5) * 0.55;
       return {
-        p: { x: Math.sin(a) * 0.64 * r, y: Math.cos(a) * 0.84 * r },
-        z: (rng() - 0.5) * 0.3,
-        size: 0.006 + rng() * 0.011,
-        zone: "outside" as Zone,
+        p: { x: Math.sin(a) * reach.x * r, y: Math.cos(a) * reach.y * r },
+        z: (rng() - 0.5) * 0.4,
+        size: 0.006 + rng() * 0.013,
       };
     }),
   ];
@@ -237,7 +222,7 @@ export function buildFlowers(total: number, seed = 2027): Map<Species, InstanceS
       frame: [f.p.x, f.p.y, f.z, f.size],
       seed: seed4(rng),
       gardenColor: white ? pick(WHITE, rng) : pick(GARDEN[species], rng),
-      frameColor: frameColor(f.p, f.zone, rng),
+      frameColor: lotusColor(f.p, reach, rng),
     };
     const list = buckets.get(species);
     if (list) list.push(item);
@@ -257,28 +242,27 @@ function fillOrder(n: number, rng: Rng): number[] {
   return order;
 }
 
-/** Large, finely modelled flowers: close-ups in the field, a crown in the portrait. */
+/** Large, finely modelled flowers: close-ups in the field, two sprays beside her eyes. */
 export function buildHeroes(total: number, seed = 91): Map<Species, InstanceSet> {
   const rng = createRng(seed);
   const buckets = new Map<Species, Item[]>();
   const kinds: Species[] = ["rose", "daisy", "peony", "lily", "blossom", "rose", "daisy"];
-  const crown = 13;
-  const hem = 16;
+  const spray = 9;
   for (let i = 0; i < total; i++) {
     const species = kinds[i % kinds.length] ?? "rose";
-    let frame: V4 = [rng() - 0.5, 0.9, -0.2, 0];
-    if (i < crown) {
-      const a = ((i + 0.5) / crown - 0.5) * 2.5;
+    let frame: V4 = [rng() - 0.5, 0.9, -0.3, 0];
+    if (i < spray * 2) {
+      // One spray rises from the upper left corner, its twin falls from the lower right.
+      const side = i < spray ? 1 : -1;
+      const k = (i % spray) / (spray - 1);
+      const size = 0.078 * (1 - k * 0.62) + rng() * 0.008;
+      const climb = i % 2 === 0 ? 0 : 0.075 * (1 - k);
       frame = [
-        Math.sin(a) * 0.47,
-        0.02 + Math.cos(a) * 0.56,
-        0.05,
-        0.05 + 0.028 * Math.cos(a) + rng() * 0.012,
+        side * (-0.5 + k * 0.5 + climb * 0.2),
+        side * (PHOTO_HALF_H + size * 0.94 + climb),
+        0.09 - k * 0.02,
+        size,
       ];
-    } else if (i < crown + hem) {
-      const k = (i - crown + 0.5) / hem;
-      const x = (k - 0.5) * 1.24;
-      frame = [x, -0.68 + 0.42 * x * x - rng() * 0.12, 0.06, 0.036 + rng() * 0.034];
     }
     // In the heart, blossoms open where the vessels end; the others wait inside it.
     const end = VESSEL_ENDS[i % VESSEL_ENDS.length] ?? [0, 0, 0];
@@ -309,10 +293,7 @@ export function buildHeroes(total: number, seed = 91): Map<Species, InstanceSet>
       seed: seed4(rng),
       gardenColor:
         species === "daisy" && rng() < 0.7 ? pick(WHITE, rng) : pick(GARDEN[species], rng),
-      frameColor:
-        i < crown
-          ? pick(palette("fff6ea ffb95e ff8fb0 ffe0ea f7c1ff"), rng)
-          : pick(palette("ff5f8f ffb02e fff0e0 e23a58 ff8cc0"), rng),
+      frameColor: pick(palette("fff4e4 ffb04e ff6f9f ffe0ea f04c88 ffd98a"), rng),
     };
     const list = buckets.get(species);
     if (list) list.push(item);
@@ -322,7 +303,7 @@ export function buildHeroes(total: number, seed = 91): Map<Species, InstanceSet>
 }
 
 /** Glowing pollen that travels with the flowers. */
-export function buildDust(total: number, seed = 7): InstanceSet {
+export function buildDust(total: number, reach: Reach, seed = 7): InstanceSet {
   const rng = createRng(seed);
   const tones = palette("ffd98a fff1cf ffb3d6 d9b8ff ffc46a");
   return pack(
@@ -331,7 +312,7 @@ export function buildDust(total: number, seed = 7): InstanceSet {
       const rise = rng() * 2 - 1;
       const reach = Math.sqrt(1 - rise * rise) * (0.72 + rng() * 0.35);
       const a = rng() * Math.PI * 2;
-      const r = 0.96 + Math.pow(rng(), 1.7) * 0.75;
+      const r = 0.9 + Math.pow(rng(), 1.5) * 0.85;
       const tone = pick(tones, rng);
       return {
         species: "daisy" as Species,
@@ -351,8 +332,8 @@ export function buildDust(total: number, seed = 7): InstanceSet {
           0.025 + rng() * 0.05,
         ] as V4,
         frame: [
-          Math.sin(a) * 0.66 * r,
-          Math.cos(a) * 0.86 * r,
+          Math.sin(a) * reach.x * r,
+          Math.cos(a) * reach.y * r,
           0.1 + rng() * 0.2,
           0.005 + rng() * 0.009,
         ] as V4,

@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Turn the heart animation into a "real heart" (asked 28 Dec)
-- [ ] Check every scene on phone and desktop, polish the portrait of flowers
+- [ ] Turn the heart animation into a "real heart" (asked 28 Dec): building a human heart of flowers
+- [ ] Eyes reveal: replace the domed flower background (looked like a tombstone) with something unique and blissful (asked 29 Dec)
+- [ ] Check every scene on phone and desktop
 - [ ] Check music, countdown, visitor counter, midnight change, replay in the running app
 - [ ] Reset the visitor count after testing

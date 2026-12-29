@@ -23,7 +23,7 @@ import {
   WebGLRenderer,
   type IUniform,
 } from "three";
-import { createRng, PHOTO_HALF_H } from "./shapes";
+import { createRng, PHOTO_HALF_H, type Reach } from "./shapes";
 import { flowerGeometry } from "./petals";
 import {
   buildButterflies,
@@ -78,6 +78,20 @@ const VIEW = 10;
 const STAGE = new Vector3(0, 7, -56);
 const MAX_PIXELS = 3_400_000;
 
+/** Room for the lotus around the photo. On phones its side petals run off the screen. */
+export function lotusReach(photo: DOMRect, canvas: DOMRect, stageHeight: number): Reach {
+  const centre = photo.top - canvas.top + photo.height / 2;
+  const side = canvas.width / 2 / photo.width;
+  const vertical = Math.min(
+    centre / photo.width - 0.05,
+    (stageHeight - centre) / photo.width - 0.1,
+  );
+  return {
+    x: Math.min(1.3, Math.max(0.76, side * 0.94)),
+    y: Math.min(1.02, Math.max(0.42, vertical)),
+  };
+}
+
 const num = (value: number): IUniform<number> => ({ value });
 
 export class Garden {
@@ -98,6 +112,8 @@ export class Garden {
     uTan: { value: new Vector2(0.3, 0.47) },
     uFrameC: { value: new Vector2() },
     uFrameS: { value: new Vector2(1, 1) },
+    uReach: { value: new Vector2(0.74, 1) },
+    uAura: num(0),
     uStage: { value: STAGE },
     uPointer: { value: new Vector3(0, 0, 0) },
     uPx: num(800),
@@ -140,6 +156,7 @@ export class Garden {
     readonly canvas: HTMLCanvasElement,
     readonly quality: Quality,
     private adaptive: boolean,
+    private readonly reach: Reach,
   ) {
     this.renderer = new WebGLRenderer({
       canvas,
@@ -159,6 +176,7 @@ export class Garden {
     }
 
     const u = this.uniforms;
+    u.uReach.value.set(reach.x, reach.y);
     const tri = new BufferGeometry();
     tri.setAttribute(
       "position",
@@ -254,7 +272,7 @@ export class Garden {
   private addFlowers() {
     const small = this.material(glsl.flowerVertex, glsl.flowerFragment, { uHero: num(0) });
     const large = this.material(glsl.flowerVertex, glsl.flowerFragment, { uHero: num(1) });
-    for (const [species, set] of buildFlowers(this.quality.flowers)) {
+    for (const [species, set] of buildFlowers(this.quality.flowers, this.reach)) {
       this.place(new Mesh(this.instanced(flowerGeometry(species, false), set), small), 2);
     }
     for (const [species, set] of buildHeroes(this.quality.heroes)) {
@@ -263,7 +281,7 @@ export class Garden {
   }
 
   private addDust() {
-    const set = buildDust(this.quality.dust);
+    const set = buildDust(this.quality.dust, this.reach);
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(set.count * 3), 3));
     g.setAttribute("aScatter", new BufferAttribute(set.scatter, 4));
@@ -298,6 +316,7 @@ export class Garden {
     );
     quad.setIndex([0, 1, 2, 0, 2, 3]);
     const moon = new Mesh(quad, this.luminous(glsl.moonVertex, glsl.moonFragment));
+    this.place(new Mesh(quad, this.luminous(glsl.auraVertex, glsl.auraFragment)), 3);
     moon.position.set(4.6, 13.5, -92);
     this.place(moon, 3);
   }
@@ -391,12 +410,11 @@ export class Garden {
     const cy = photo.top - box.top + photo.height / 2;
     u.uFrameC.value.set(((cx / w) * 2 - 1) * tx * VIEW, (1 - (cy / h) * 2) * ty * VIEW);
     u.uFrameW.value = (photo.width / w) * 2 * tx * VIEW;
-    const side = w / 2 / photo.width - 0.5;
-    const above = cy / photo.width - PHOTO_HALF_H - 0.07;
-    const below = (stageHeight - cy) / photo.width - PHOTO_HALF_H - 0.12;
+    // The lotus was grown for the first layout; stretch it gently if the window changes.
+    const now = lotusReach(photo, box, stageHeight);
     u.uFrameS.value.set(
-      Math.min(1.35, Math.max(0.55, side / 0.1)),
-      Math.min(1.12, Math.max(0.4, Math.min(above / 0.65, below / 0.69))),
+      (now.x - 0.5) / (this.reach.x - 0.5),
+      (now.y - PHOTO_HALF_H) / (this.reach.y - PHOTO_HALF_H),
     );
     u.uPhoto.value.set(
       (photo.left - box.left) / w,

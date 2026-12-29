@@ -310,7 +310,7 @@ export function buildDust(total: number, reach: Reach, seed = 7): InstanceSet {
     Array.from({ length: total }, () => {
       const turn = rng() * Math.PI * 2;
       const rise = rng() * 2 - 1;
-      const reach = Math.sqrt(1 - rise * rise) * (0.72 + rng() * 0.35);
+      const girth = Math.sqrt(1 - rise * rise) * (0.72 + rng() * 0.35);
       const a = rng() * Math.PI * 2;
       const r = 0.9 + Math.pow(rng(), 1.5) * 0.85;
       const tone = pick(tones, rng);
@@ -318,9 +318,9 @@ export function buildDust(total: number, reach: Reach, seed = 7): InstanceSet {
         species: "daisy" as Species,
         scatter: scatterSpot(rng, 0.03 + rng() * 0.05),
         heart: [
-          Math.cos(turn) * reach + 0.05,
+          Math.cos(turn) * girth + 0.05,
           rise * 1.25 + 0.12,
-          Math.sin(turn) * reach,
+          Math.sin(turn) * girth,
           0.01 + rng() * 0.013,
         ] as V4,
         heartNormal: [0, 0, 1] as V3,

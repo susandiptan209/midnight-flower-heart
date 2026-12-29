@@ -5,6 +5,10 @@ import { z } from "zod";
 export const registerVisit = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ session: z.uuid() }).parse(d))
   .handler(async ({ data }) => {
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return { visits: null, now: Date.now() };
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: visits, error } = await supabaseAdmin.rpc("register_visit", {
       p_session: data.session,

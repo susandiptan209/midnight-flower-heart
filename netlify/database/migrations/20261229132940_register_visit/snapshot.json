@@ -1,0 +1,40 @@
+{
+  "id": "ee2a549b-2f95-4300-b2e8-3fab70134329",
+  "prevIds": [
+    "f348ed3f-0f3b-420a-ab7a-fc83bcaf0fda"
+  ],
+  "version": "8",
+  "dialect": "postgres",
+  "ddl": [
+    {
+      "isRlsEnabled": false,
+      "name": "visit_sessions",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "session",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "visit_sessions"
+    },
+    {
+      "columns": [
+        "session"
+      ],
+      "nameExplicit": false,
+      "name": "visit_sessions_pkey",
+      "schema": "public",
+      "table": "visit_sessions",
+      "entityType": "pks"
+    }
+  ],
+  "renames": []
+}

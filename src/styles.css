@@ -155,6 +155,15 @@
   transform: translate(-50%, -50%);
 }
 
+/* A new arrival warms the visit count to gold for a moment. */
+@utility new-visit {
+  animation: new-visit 2.8s ease-out;
+}
+@keyframes new-visit {
+  from {
+    color: var(--gold);
+  }
+}
 @utility glimmer {
   animation: glimmer 5s ease-in-out infinite;
   box-shadow: 0 0 10px 2px color-mix(in oklab, currentColor 45%, transparent);

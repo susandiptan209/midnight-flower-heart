@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Music2, RotateCcw } from "lucide-react";
 import { useSoundtrack } from "@/hooks/use-soundtrack";
-import { formatVisits } from "@/lib/newyear";
+import { formatVisits, mergeVisit, type Visit } from "@/lib/newyear";
 import { visitorSession } from "@/lib/visitor";
 import { registerVisit } from "@/lib/visits.functions";
 import { cn } from "@/lib/utils";
@@ -27,18 +27,17 @@ export function Experience() {
   const visit = useQuery({
     queryKey: ["visit"],
     enabled: phase !== "opening",
-    refetchInterval: 60_000,
+    // Try again soon after a failure; otherwise keep the total live across devices.
+    refetchInterval: (q) => (q.state.data?.visits == null ? 10_000 : 30_000),
     retry: 2,
-    queryFn: async () => {
+    queryFn: async (): Promise<Visit> => {
       const sent = Date.now();
       const { visits, now } = await register({ data: { session: visitorSession() } });
       const drift = now - (sent + Date.now()) / 2;
       // Small differences are network noise; larger ones mean the device clock is off.
       return { visits, offset: Math.abs(drift) > 2000 ? Math.round(drift) : 0 };
     },
-    // Keep the first clock correction so the countdown never jitters between refreshes.
-    structuralSharing: (old, fresh) =>
-      old && fresh ? { ...fresh, offset: (old as { offset: number }).offset } : fresh,
+    structuralSharing: (old, fresh) => mergeVisit(old as Visit | undefined, fresh as Visit),
   });
 
   // The page stays still while the flowers perform.
@@ -131,7 +130,13 @@ export function Experience() {
           {(visit.isSuccess || visit.isError) && (
             <p className="corner-bottom corner-left fixed z-30 animate-in text-[0.6875rem] tracking-[0.1em] whitespace-nowrap text-foreground/70 tabular-nums duration-1000 fade-in">
               <span aria-hidden>👁 </span>
-              {visit.data?.visits == null ? "Visits unavailable" : formatVisits(visit.data.visits)}
+              {visit.data?.visits == null ? (
+                "Visits unavailable"
+              ) : (
+                <span key={visit.data.visits} className="new-visit">
+                  {formatVisits(visit.data.visits)}
+                </span>
+              )}
             </p>
           )}
           <div className="corner-bottom corner-right fixed z-30 animate-in duration-1000 fade-in">

@@ -29,3 +29,12 @@ export function shouldCelebrate(previous: number, now: number, celebrated: boole
 }
 
 export const formatVisits = (n: number) => `${String(n).padStart(3, "0")} VISITS`;
+
+export type Visit = { visits: number | null; offset: number };
+
+/**
+ * A failed refresh keeps the last real count, and the first clock correction stays
+ * so the countdown never jitters.
+ */
+export const mergeVisit = (old: Visit | undefined, fresh: Visit): Visit =>
+  old ? { visits: fresh.visits ?? old.visits, offset: old.offset } : fresh;

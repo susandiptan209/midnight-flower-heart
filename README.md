@@ -1,5 +1,16 @@
 # Midnight Flower Heart
 
+A personal New Year 2027 gift: thousands of flowers gather into a heart, bloom into a garden with butterflies, and open around a photograph, followed by a letter.
+
+- **The journey:** a quiet opening, a tap, then flowers, heart, garden, butterflies, photograph and letter, with a small replay.
+- **Countdown:** ends at 1 January 2027, 00:00 IST in every timezone, then becomes a permanent greeting. The fireworks play once.
+- **Visit counter:** a real total shared by every device. Each browser counts once, refreshes and replays never add to it, and the number glows gold when someone new arrives.
+- **Built with:** React, TanStack Start, Three.js, GSAP and Lovable Cloud.
+
+**Hosting on Netlify:** `netlify.toml` holds the settings, and the committed `.env` has only public values. No private key is needed for the counter.
+
+## Original brief
+
 PROJECT: A LITTLE SOMETHING FOR YOU
 
 An Immersive New Year 2027 Experience

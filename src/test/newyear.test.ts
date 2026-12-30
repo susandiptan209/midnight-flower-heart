@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countdownParts, formatVisits, isNewYear, shouldCelebrate } from "@/lib/newyear";
+import {
+  countdownParts,
+  formatVisits,
+  mergeVisit,
+  isNewYear,
+  shouldCelebrate,
+} from "@/lib/newyear";
 
 const midnightIST = Date.UTC(2026, 11, 31, 18, 30, 0);
 
@@ -26,5 +32,14 @@ describe("New Year countdown", () => {
   it("shows visits with three digits", () => {
     expect(formatVisits(1)).toBe("001 VISITS");
     expect(formatVisits(1204)).toBe("1204 VISITS");
+  });
+});
+
+describe("visit counter", () => {
+  it("keeps the last real count when a refresh fails, and never invents one", () => {
+    const shown = { visits: 7, offset: 0 };
+    expect(mergeVisit(shown, { visits: null, offset: 0 }).visits).toBe(7);
+    expect(mergeVisit(shown, { visits: 8, offset: 0 }).visits).toBe(8);
+    expect(mergeVisit(undefined, { visits: null, offset: 0 }).visits).toBeNull();
   });
 });

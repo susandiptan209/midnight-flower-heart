@@ -5,4 +5,4 @@
 - [ ] Check every scene on phone and desktop
 - [ ] Check music, countdown, visitor counter, midnight change, replay in the running app
 - [x] Visit counter on Netlify: count without the private key (asked 30 Dec)
-- [ ] Reset the visitor count after testing
+- [x] Reset the visitor count to 0 before sharing (30 Dec)

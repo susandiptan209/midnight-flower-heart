@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { HeartBloom } from "./HeartBloom";
 
 function FadeIn({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,6 +34,7 @@ function FadeIn({ children, className }: { children: ReactNode; className?: stri
 }
 
 export function Letter() {
+  const [tapped, setTapped] = useState(false);
   return (
     <article
       id="letter"
@@ -57,7 +59,15 @@ export function Letter() {
       <FadeIn className="mt-10">
         <p className="text-[1.1875rem] leading-[1.85] font-light text-pretty italic sm:text-xl sm:leading-[1.85]">
           Lots of love and lots of best wishes for the year ahead, and for all the beautiful years
-          yet to come. ❤️
+          yet to come. <HeartBloom onTap={() => setTapped(true)} />
+        </p>
+        <p
+          className={cn(
+            "mt-6 text-center text-xs tracking-[0.12em] text-foreground/65 transition-opacity duration-1000",
+            tapped && "opacity-0",
+          )}
+        >
+          tap the heart
         </p>
       </FadeIn>
     </article>

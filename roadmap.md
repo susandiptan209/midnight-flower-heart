@@ -6,3 +6,4 @@
 - [ ] Check music, countdown, visitor counter, midnight change, replay in the running app
 - [x] Visit counter on Netlify: count without the private key (asked 30 Dec)
 - [x] Reset the visitor count to 0 before sharing (30 Dec)
+- [x] Secret flowers when the letter's heart is tapped, with a "tap the heart" hint (30 Dec)

@@ -164,6 +164,24 @@
     color: var(--gold);
   }
 }
+/* A quiet double beat, hinting that the letter's heart can be tapped. */
+@utility heart-beat {
+  animation: heart-beat 3.2s ease-in-out infinite;
+}
+@keyframes heart-beat {
+  0%,
+  36%,
+  100% {
+    scale: 1;
+  }
+  10%,
+  26% {
+    scale: 1.14;
+  }
+  18% {
+    scale: 1.03;
+  }
+}
 @utility glimmer {
   animation: glimmer 5s ease-in-out infinite;
   box-shadow: 0 0 10px 2px color-mix(in oklab, currentColor 45%, transparent);

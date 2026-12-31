@@ -522,15 +522,36 @@ void main() {
 export const compositeFragment = /* glsl */ `
 precision highp float;
 uniform sampler2D uTex, uGlowA, uGlowB;
-uniform float uBloom, uPhotoMask, uHem, uHemStart;
+uniform float uBloom, uPhotoMask, uHem, uHemStart, uGlitch, uTime;
 uniform vec4 uPhoto; // left, bottom, right, top in uv
 varying vec2 vUv;
+float chance(float a, float b) {
+  return fract(sin(a * 12.9898 + b * 78.233) * 43758.5453);
+}
 void main() {
-  vec4 s = texture2D(uTex, vUv);
-  vec3 glow = texture2D(uGlowA, vUv).rgb * 0.42 + texture2D(uGlowB, vUv).rgb * 0.6;
   // Nothing but solid petals may touch the photograph: no glow, stars or tint on it.
   vec2 in2 = step(uPhoto.xy, vUv) * step(vUv, uPhoto.zw);
   float m = in2.x * in2.y * uPhotoMask;
+  // A worn-tape slip: a few strips slide sideways and the colours part. Never over the photograph.
+  float slip = uGlitch * (1.0 - m);
+  // Measured against the height, so phones and wide screens slip by the same few pixels.
+  float across = slip * abs(dFdx(vUv.x) / dFdy(vUv.y));
+  vec2 at = vUv;
+  vec4 s;
+  if (slip > 0.001) {
+    float tick = mod(floor(uTime * 14.0), 97.0);
+    float strip = floor(vUv.y * 38.0 + chance(tick, 3.0) * 5.0);
+    float loose = step(0.8, chance(strip, tick));
+    at.x += (chance(strip, tick + 9.0) - 0.5) * loose * 0.036 * across;
+    vec2 part = vec2((0.0014 + loose * 0.0024) * across, 0.0);
+    vec4 warm = texture2D(uTex, at + part);
+    vec4 cool = texture2D(uTex, at - part);
+    s = texture2D(uTex, at);
+    s = vec4(warm.r, s.g, cool.b, max(s.a, max(warm.a, cool.a)));
+  } else {
+    s = texture2D(uTex, at);
+  }
+  vec3 glow = texture2D(uGlowA, at).rgb * 0.42 + texture2D(uGlowB, at).rgb * 0.6;
   s *= mix(1.0, smoothstep(0.75, 0.98, s.a), m);
   glow *= 1.0 - m;
   vec3 c = s.rgb + glow * uBloom;

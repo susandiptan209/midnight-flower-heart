@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { HeartBloom } from "./HeartBloom";
 
-function FadeIn({ children, className }: { children: ReactNode; className?: string }) {
+type FadeInProps = { children: ReactNode; className?: string; slip?: boolean };
+
+/** Fades its words in once; with `slip`, they also slip once like old tape. */
+function FadeIn({ children, className, slip = false }: FadeInProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -26,6 +29,7 @@ function FadeIn({ children, className }: { children: ReactNode; className?: stri
         "transition-[opacity,translate] duration-[1800ms] ease-out motion-reduce:transition-opacity",
         seen ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0 motion-reduce:translate-y-0",
         className,
+        seen && slip && "tape-slip [animation-delay:2.1s]",
       )}
     >
       {children}
@@ -40,7 +44,7 @@ export function Letter() {
       id="letter"
       className="relative z-10 mx-auto max-w-[37rem] px-7 pt-16 pb-44 text-foreground sm:px-6 sm:pt-20"
     >
-      <FadeIn>
+      <FadeIn slip>
         <h2 className="text-center text-[clamp(1.2rem,5.4vw,1.75rem)] leading-relaxed font-normal tracking-[0.09em] text-balance">
           HAPPIESTTT NEW YEAR ❤️✨️
         </h2>
@@ -63,7 +67,7 @@ export function Letter() {
         </p>
         <p
           className={cn(
-            "mt-6 text-center text-xs tracking-[0.12em] text-foreground/65 transition-opacity duration-1000",
+            "mt-6 -rotate-2 text-center font-hello text-lg text-foreground/70 transition-opacity duration-1000",
             tapped && "opacity-0",
           )}
         >

@@ -13,6 +13,9 @@ export const SCENES = {
   calm: 34.3,
 } as const;
 
+/** Rare tape slips, uneven on purpose. None while her eyes are being revealed. */
+const GLITCHES = [2.3, 9.25, 16.9, 27.1, SCENES.calm + 6.5, SCENES.calm + 23, SCENES.calm + 51];
+
 /** One timeline drives every scene; each scene is its own labelled block. */
 export function createTimeline(garden: Garden, photo: HTMLElement, onCalm: () => void) {
   const u = garden.uniforms;
@@ -96,5 +99,13 @@ export function createTimeline(garden: Garden, photo: HTMLElement, onCalm: () =>
   tl.to(u.uBloom, { value: 0.62, duration: 3.5, ease: "sine.inOut" }, SCENES.portrait + 2);
   tl.to(u.uHem, { value: 1, duration: 2, ease: "sine.inOut" }, SCENES.calm - 1.6);
   tl.call(onCalm, [], SCENES.calm);
+
+  // Now and then the picture slips for a blink, like a well-loved tape
+  for (const at of GLITCHES) {
+    tl.set(u.uGlitch, { value: 1 }, at);
+    tl.set(u.uGlitch, { value: 0.3 }, at + 0.08);
+    tl.set(u.uGlitch, { value: 0.75 }, at + 0.15);
+    tl.set(u.uGlitch, { value: 0 }, at + 0.24);
+  }
   return tl;
 }

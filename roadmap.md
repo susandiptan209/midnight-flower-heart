@@ -7,4 +7,4 @@
 - [x] Visit counter on Netlify: count without the private key (asked 30 Dec)
 - [x] Reset the visitor count to 0 before sharing (30 Dec)
 - [x] Secret flowers when the letter's heart is tapped, with a "tap the heart" hint (30 Dec)
-- [x] Subtle tape-like glitches, never on the visit counter, plus last touches (31 Dec)
+- [x] Last touches: flower tab icon, handwritten heart hint; glitches tried and removed (31 Dec)

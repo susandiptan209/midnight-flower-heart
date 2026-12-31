@@ -21,7 +21,7 @@ export function Opening({ leaving, onTap }: { leaving: boolean; onTap: () => voi
         aria-hidden
         className="glimmer absolute bottom-[26%] left-[35%] size-[3px] rounded-full bg-foreground text-foreground [animation-delay:-3.3s]"
       />
-      <h1 className={cn("text-6xl font-bold text-foreground", leaving && "tape-slip")}>Hey!</h1>
+      <h1 className="text-6xl font-bold text-foreground">Hey!</h1>
       <button
         type="button"
         onClick={onTap}

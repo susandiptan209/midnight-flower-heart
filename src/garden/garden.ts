@@ -129,7 +129,6 @@ export class Garden {
     uHem: num(0),
     uHemStart: num(0.16),
     uBloom: num(1),
-    uGlitch: num(0),
     uPhoto: { value: new Vector4() },
   };
   /** Camera and tempo, moved by the timeline. */
@@ -208,8 +207,6 @@ export class Garden {
       uGlowA: { value: null },
       uGlowB: { value: null },
       uBloom: u.uBloom,
-      uGlitch: u.uGlitch,
-      uTime: u.uTime,
       uPhotoMask: u.uPhotoMask,
       uHem: u.uHem,
       uHemStart: u.uHemStart,

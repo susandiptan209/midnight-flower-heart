@@ -164,33 +164,6 @@
     color: var(--gold);
   }
 }
-/* Words slip once, like worn tape: a nudge sideways with the colours parting. */
-@utility tape-slip {
-  animation: tape-slip 0.34s steps(1, end) 1;
-}
-@keyframes tape-slip {
-  0% {
-    transform: translateX(-3px) skewX(-5deg);
-    text-shadow:
-      2px 0 var(--blossom),
-      -2px 0 var(--chart-2);
-  }
-  28% {
-    transform: translateX(2px);
-    text-shadow: -1px 0 var(--blossom);
-  }
-  52% {
-    transform: translateX(-1px) skewX(3deg);
-    text-shadow:
-      -2px 0 var(--blossom),
-      2px 0 var(--chart-2);
-  }
-  78%,
-  100% {
-    transform: none;
-    text-shadow: none;
-  }
-}
 /* A quiet double beat, hinting that the letter's heart can be tapped. */
 @utility heart-beat {
   animation: heart-beat 3.2s ease-in-out infinite;
